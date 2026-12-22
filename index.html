@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Main Character Mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3eee3; --ink:#211d16; --muted:#6f675a; --line:#d8cfbc;
+    --rust:#b3401e; --rust-dark:#8f3013; --teal:#14532d; --card:#fbf8f1;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Hind Siliguri",system-ui,sans-serif;padding:14px 14px 28px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;max-width:560px;margin:0 auto 10px}
+  h1{font-family:"Archivo",sans-serif;font-size:22px;letter-spacing:.02em;margin:0;text-transform:uppercase}
+  header span{color:var(--muted);font-size:13px;white-space:nowrap}
+  main{max-width:560px;margin:0 auto}
+  .stage{position:relative;background:#171410;border:1px solid var(--ink)}
+  canvas#view{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+  #recDot{position:absolute;top:10px;left:10px;display:none;align-items:center;gap:6px;
+    background:rgba(20,16,12,.78);color:#fff;padding:4px 10px;font-size:13px;border-radius:2px}
+  #recDot i{width:9px;height:9px;border-radius:50%;background:#e03a2b;display:block}
+  #status{margin:10px 2px 0;font-size:15px;line-height:1.45;min-height:44px}
+  #status b{color:var(--rust-dark)}
+  .row{display:flex;gap:8px;margin-top:10px}
+  button{font-family:inherit;font-size:16px;min-height:52px;padding:10px 12px;cursor:pointer;
+    border:1px solid var(--ink);background:var(--card);color:var(--ink);border-radius:3px}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:default}
+  .primary{background:var(--rust);border-color:var(--rust-dark);color:#fff;font-weight:700;flex:1}
+  .dark{background:var(--ink);color:var(--paper);flex:1}
+  .ghost{flex:1}
+  h2{font-size:15px;margin:20px 0 8px;color:var(--muted);font-weight:600}
+  .powers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .power{text-align:left;line-height:1.25;padding:10px 12px;min-height:64px}
+  .power .en{font-family:"Archivo",sans-serif;font-weight:800;font-size:14px;display:block;text-transform:uppercase;letter-spacing:.02em}
+  .power .bn{font-size:13px;color:var(--muted);display:block;margin-top:2px}
+  .power.sel{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .power.sel .bn{color:#cfc6b2}
+  .note{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  #dl{display:none;margin-top:10px}
+  #dl a{display:block;text-align:center;background:var(--teal);color:#fff;text-decoration:none;
+    padding:14px;font-size:16px;font-weight:700;border-radius:3px}
+  video{display:none}
+  header h1{animation:titleIn 1.1s cubic-bezier(.2,.9,.2,1) both}
+  @keyframes titleIn{from{opacity:0;letter-spacing:.35em;transform:translateY(8px)}to{opacity:1;letter-spacing:.02em;transform:none}}
+  .power{transition:background .25s,color .25s,transform .18s}
+  .power.sel{transform:translateY(-2px)}
+  #quality{font-size:13px;color:var(--muted);margin-top:8px}
+  @media (prefers-reduced-motion: reduce){header h1{animation:none}.power{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>Main Character Mode</h1><span>মোবাইল effects page</span></header>
+<main>
+  <div class="stage">
+    <canvas id="view" width="720" height="960"></canvas>
+    <div id="recDot"><i></i><span id="recTime">00:00</span></div>
+  </div>
+  <p id="status">প্রথমে <b>Camera চালু করো</b> চাপো। সবকিছু তোমার ফোনেই চলবে, video কোথাও upload হবে না।</p>
+
+  <div class="row">
+    <button id="btnCam" class="primary">Camera চালু করো</button>
+    <button id="btnBg" class="ghost" disabled>খালি background ধরো</button>
+  </div>
+  <div class="row">
+    <button id="btnGo" class="dark" disabled>Power চালাও</button>
+    <button id="btnReturn" class="ghost" disabled>ফিরে আসো</button>
+  </div>
+  <div class="row">
+    <button id="btnRec" class="ghost" disabled>Record শুরু</button>
+    <button id="btn3d" class="ghost">3D effect: চালু</button>
+  </div>
+  <p id="quality">3D layer নামছে। ফোন ধীর হলে quality নিজে কমে যাবে।</p>
+  <div id="dl"><a id="dlLink" href="#" download="main-character.webm">Record করা video নামাও</a>
+  <button id="btnShare" class="ghost" style="display:none;width:100%;margin-top:8px">Video share করো</button></div>
+
+  <h2>Power বেছে নাও, অথবা হাতের gesture দেখাও</h2>
+  <div class="powers" id="powers"></div>
+
+  <p class="note">ভালো vanish-এর জন্য: camera চালু করে ফ্রেম থেকে সরে যাও, তারপর "খালি background ধরো" চাপো।
+  এরপর ফ্রেমে ফিরে এসে power চালাও। Gesture প্রায় আধা সেকেন্ড ধরে রাখতে হয়।
+  ফিরে আসতে "ফিরে আসো" চাপো অথবা thumbs up দেখাও। Record-এ শব্দ থাকবে না, শুধু video।</p>
+</main>
+<video id="cam" playsinline muted></video>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const view = $('view'), viewCtx = view.getContext('2d');
+const W = view.width, H = view.height;
+const sceneCanvas=document.createElement('canvas'); sceneCanvas.width=W; sceneCanvas.height=H;
+const ctx = sceneCanvas.getContext('2d');
+let introT0=performance.now(), shakeAmp=0, flashA=0, flashColor='255,255,255';
+let qualityLevel=0, fpsEMA=60, lastFrameT=0; // 0 high, 1 medium, 2 low
+function compositeFrame(now){
+  viewCtx.save(); viewCtx.clearRect(0,0,W,H);
+  viewCtx.fillStyle='#171410'; viewCtx.fillRect(0,0,W,H);
+  const sh=shakeAmp*(qualityLevel<2?1:.4);
+  const sx=(Math.random()-.5)*2*sh, sy=(Math.random()-.5)*2*sh;
+  shakeAmp*=.88; if(shakeAmp<.15) shakeAmp=0;
+  const chroma=(state==='vanishing'&&qualityLevel===0)?3.5:0;
+  if(chroma){
+    viewCtx.globalCompositeOperation='screen'; viewCtx.globalAlpha=.38;
+    viewCtx.filter='hue-rotate(-35deg) saturate(2)';
+    viewCtx.drawImage(sceneCanvas,sx-chroma,sy);
+    viewCtx.filter='hue-rotate(35deg) saturate(2)';
+    viewCtx.drawImage(sceneCanvas,sx+chroma,sy);
+    viewCtx.filter='none'; viewCtx.globalAlpha=1;
+    viewCtx.globalCompositeOperation='source-over';
+  }
+  viewCtx.drawImage(sceneCanvas,sx,sy);
+  if(flashA>.01){ viewCtx.fillStyle=`rgba(${flashColor},${flashA})`;
+    viewCtx.fillRect(0,0,W,H); flashA*=.86; }
+  viewCtx.restore();
+}
+function drawIntro(now){
+  const t=(now-introT0)/2600; if(t<0||t>=1) return;
+  const a=t<.18?t/.18:(t>.78?(1-t)/.22:1);
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle='rgba(18,14,10,.55)'; ctx.fillRect(0,H*.36,W,H*.24);
+  ctx.fillStyle='#f3eee3'; ctx.textAlign='center';
+  ctx.font='800 '+(44+18*Math.min(1,t*2))+'px Archivo,sans-serif';
+  ctx.fillText('MAIN',W/2,H*.46); ctx.fillText('CHARACTER',W/2,H*.535);
+  ctx.font='600 25px "Hind Siliguri",sans-serif'; ctx.fillStyle='#e8b48a';
+  ctx.fillText('তোমার power, তোমার vanish',W/2,H*.585);
+  ctx.restore();
+}
+const video = $('cam');
+
+const POWERS = [
+  {id:'optic',   en:'Optic Blast',    bn:'দুই আঙুল V',        dur:1600},
+  {id:'mask',    en:'Steel Mask',     bn:'মুষ্টি (fist)',      dur:2200},
+  {id:'portal',  en:"Sorcerer Portal",bn:'খোলা হাতের তালু',   dur:2000},
+  {id:'telepath',en:'Telepath Fade',  bn:'এক আঙুল point',      dur:2400},
+  {id:'claw',    en:'Claw Slashes',   bn:'তিন আঙুল',           dur:1500},
+  {id:'bifrost', en:'Bifrost Beam',   bn:'বুড়ো আঙুল + তর্জনী L', dur:2100},
+  {id:'snap',    en:'The Snap',       bn:'Pinch (আঙুল চিমটি)', dur:2600},
+  {id:'rings',   en:'Gold Rings',     bn:'OK sign',            dur:2200},
+];
+let selected = 0;
+const powersEl = $('powers');
+POWERS.forEach((p,i)=>{
+  const b=document.createElement('button');
+  b.className='power'+(i===0?' sel':'');
+  b.innerHTML=`<span class="en">${i+1}. ${p.en}</span><span class="bn">Gesture: ${p.bn}</span>`;
+  b.onclick=()=>{selected=i;document.querySelectorAll('.power').forEach((x,j)=>x.classList.toggle('sel',j===i));
+    setStatus(`<b>${p.en}</b> বেছে নিয়েছ। Gesture: ${p.bn}, অথবা "Power চালাও" চাপো।`);};
+  powersEl.appendChild(b);
+});
+function setStatus(html){ $('status').innerHTML = html; }
+
+// ---------- state ----------
+let camOn=false, bgReady=false, state='idle'; // idle | vanishing | vanished | returning
+let stateT0=0, activePower=0;
+const bgCanvas=document.createElement('canvas'); bgCanvas.width=W; bgCanvas.height=H;
+const personCanvas=document.createElement('canvas'); personCanvas.width=W; personCanvas.height=H;
+const maskCanvas=document.createElement('canvas');
+let face={cx:.5,cy:.34,w:.34,eyeL:{x:.43,y:.32},eyeR:{x:.57,y:.32},fore:{x:.5,y:.24},ok:false};
+let handInfo=null; // {x,y,gesture}
+let particles=[];
+
+function drawVideoMirrored(c){
+  const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return;
+  const scale=Math.max(W/vw,H/vh), dw=vw*scale, dh=vh*scale;
+  c.save(); c.translate(W,0); c.scale(-1,1);
+  c.drawImage(video,(W-dw)/2,(H-dh)/2,dw,dh); c.restore();
+}
+function placeholder(){
+  ctx.fillStyle='#221e17'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#e8dfca'; ctx.font='600 34px "Hind Siliguri",sans-serif'; ctx.textAlign='center';
+  ctx.fillText('Camera এখনো চালু হয়নি',W/2,H/2-10);
+  ctx.font='400 24px "Hind Siliguri",sans-serif'; ctx.fillStyle='#a99e86';
+  ctx.fillText('নিচের বোতাম চাপলেই শুরু',W/2,H/2+36);
+}
+placeholder(); compositeFrame(performance.now());
+
+// ---------- MediaPipe ----------
+let handLM=null, faceLM=null, segmenter=null, mpReady=false;
+async function loadMediaPipe(){
+  try{
+    setStatus('হাত আর মুখ চেনার model নামছে। একটু অপেক্ষা করো, শুধু প্রথমবার।');
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await vision.FilesetResolver.forVisionTasks(
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const base='https://storage.googleapis.com/mediapipe-models';
+    // GPU first, CPU fallback per model: one model's GPU failure must not
+    // kill hand/face tracking and segmentation for the whole page.
+    async function make(create,path,extra){
+      for(const delegate of ['GPU','CPU']){
+        try{ return await create(fileset,{
+          baseOptions:{modelAssetPath:path,delegate},runningMode:'VIDEO',...extra}); }
+        catch(e){ if(delegate==='CPU') throw e; }
+      }
+    }
+    const settled = await Promise.allSettled([
+      make((f,o)=>vision.HandLandmarker.createFromOptions(f,o),
+        `${base}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,{numHands:1}),
+      make((f,o)=>vision.FaceLandmarker.createFromOptions(f,o),
+        `${base}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,{numFaces:1}),
+      make((f,o)=>vision.ImageSegmenter.createFromOptions(f,o),
+        `${base}/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite`,
+        {outputCategoryMask:true,outputConfidenceMasks:false}),
+    ]);
+    [handLM,faceLM,segmenter] = settled.map(r=>r.status==='fulfilled'?r.value:null);
+    if(!handLM && !faceLM && !segmenter) throw new Error('all models failed');
+    mpReady=true;
+    setStatus('তৈরি। ফ্রেম থেকে সরে গিয়ে <b>খালি background ধরো</b> চাপো, তারপর ফিরে এসো।');
+  }catch(e){
+    console.warn('MediaPipe load failed',e);
+    setStatus('Model নামেনি, তবু tap বোতামে সব power চলবে। Gesture আর নিখুঁত কাটা ছাড়া vanish একটু কম পরিষ্কার হবে।');
+  }
+}
+// ---------- camera ----------
+$('btnCam').onclick = async ()=>{
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
+    video.srcObject=stream; await video.play();
+    camOn=true;
+    $('btnCam').disabled=true; $('btnCam').textContent='Camera চলছে';
+    $('btnBg').disabled=false; $('btnGo').disabled=false; $('btnRec').disabled=false;
+    introT0=performance.now();
+    requestAnimationFrame(loop);
+    loadMediaPipe(); initThree();
+  }catch(e){
+    setStatus('Camera খুলল না। Browser-এ camera permission দাও। File থেকে খুললে camera আটকাতে পারে, HTTPS link থেকে খুলতে হবে।');
+  }
+};
+$('btnBg').onclick = ()=>{
+  if(!camOn) return;
+  drawVideoMirrored(bgCanvas.getContext('2d'));
+  bgReady=true;
+  setStatus('Background ধরা হয়েছে। এবার ফ্রেমে ফিরে এসো, power বেছে <b>Power চালাও</b> চাপো বা gesture দেখাও।');
+};
+
+// ---------- tracking ----------
+let frameNo=0, lastMask=null;
+function track(now){
+  if(!mpReady) return;
+  frameNo++;
+  try{
+    if(frameNo%2===0 && segmenter){
+      segmenter.segmentForVideo(video,now,res=>{
+        const m=res.categoryMask;
+        // Copy the mask bytes: the underlying buffer is only valid
+        // inside this callback, and buildPerson() reads it later.
+        if(m){ lastMask={data:m.getAsUint8Array().slice(),w:m.width,h:m.height}; m.close(); }
+      });
+    }
+    if(handLM){
+      const r=handLM.detectForVideo(video,now);
+      if(r.landmarks && r.landmarks.length){
+        const lm=r.landmarks[0];
+        handInfo={x:1-lm[9].x,y:lm[9].y,gesture:classifyGesture(lm),lm};
+      } else handInfo=null;
+    }
+    if(faceLM && frameNo%2===1){
+      const r=faceLM.detectForVideo(video,now);
+      if(r.faceLandmarks && r.faceLandmarks.length){
+        const lm=r.faceLandmarks[0], P=i=>({x:1-lm[i].x,y:lm[i].y});
+        const eyeL=P(33),eyeR=P(263),fore=P(10),chin=P(152),l=P(234),rr=P(454);
+        face={cx:(l.x+rr.x)/2,cy:(fore.y+chin.y)/2,w:Math.abs(rr.x-l.x),
+              eyeL,eyeR,fore,ok:true};
+      } else face.ok=false;
+    }
+  }catch(e){ /* keep last good values */ }
+}
+function fingerUp(lm,tip,pip){ return lm[tip].y < lm[pip].y - 0.02; }
+function classifyGesture(lm){
+  const idx=fingerUp(lm,8,6), mid=fingerUp(lm,12,10),
+        ring=fingerUp(lm,16,14), pinky=fingerUp(lm,20,18);
+  const thumbOut = Math.abs(lm[4].x-lm[2].x) > 0.07;
+  const thumbUp = lm[4].y < lm[3].y-0.04 && lm[4].y < lm[5].y-0.06;
+  const pinchD = Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);
+  const pinch = pinchD < 0.055;
+  if(pinch && mid && ring && pinky) return 'rings';
+  if(pinch && !mid && !ring) return 'snap';
+  if(idx&&mid&&ring&&pinky) return 'portal';
+  if(idx&&mid&&ring&&!pinky) return 'claw';
+  if(idx&&mid&&!ring&&!pinky) return 'optic';
+  if(idx&&!mid&&!ring&&!pinky&&thumbOut) return 'bifrost';
+  if(idx&&!mid&&!ring&&!pinky) return 'telepath';
+  if(!idx&&!mid&&!ring&&!pinky&&thumbUp) return 'return';
+  if(!idx&&!mid&&!ring&&!pinky) return 'mask';
+  return null;
+}
+let gestureHeld=null, gestureSince=0, gestureCooldownUntil=0;
+function checkGesture(now){
+  if(!handInfo || !handInfo.gesture){ gestureHeld=null; return; }
+  const g=handInfo.gesture;
+  if(g!==gestureHeld){ gestureHeld=g; gestureSince=now; return; }
+  if(now-gestureSince<550 || now<gestureCooldownUntil) return;
+  gestureCooldownUntil=now+1800; gestureHeld=null;
+  if(g==='return'){ if(state==='vanished') startReturn(); return; }
+  const i=POWERS.findIndex(p=>p.id===g);
+  if(i>=0 && state==='idle'){ selected=i;
+    document.querySelectorAll('.power').forEach((x,j)=>x.classList.toggle('sel',j===i));
+    startVanish(i); }
+}
+
+// ---------- person cutout ----------
+function buildPerson(){
+  const pc=personCanvas.getContext('2d');
+  pc.clearRect(0,0,W,H);
+  drawVideoMirrored(pc);
+  if(lastMask){
+    const {data,w,h}=lastMask;
+    maskCanvas.width=w; maskCanvas.height=h;
+    const mc=maskCanvas.getContext('2d');
+    const img=mc.createImageData(w,h);
+    for(let i=0;i<w*h;i++){
+      // category 0 = background, anything else = person
+      img.data[i*4+3]= data[i]===0 ? 0 : 255;
+    }
+    mc.putImageData(img,0,0);
+    pc.save(); pc.globalCompositeOperation='destination-in';
+    pc.translate(W,0); pc.scale(-1,1);
+    // cover-fit mask the same way as video
+    const vw=video.videoWidth||w, vh=video.videoHeight||h;
+    const scale=Math.max(W/vw,H/vh);
+    pc.drawImage(maskCanvas,(W-vw*scale)/2,(H-vh*scale)/2,vw*scale,vh*scale);
+    pc.restore();
+  }
+  return personCanvas;
+}
+
+
+// ---------- Three.js 3D layer (degrades to 2D if CDN fails) ----------
+let THREE=null, threeReady=false, threeOn=true, renderer3=null, scene3=null, camera3=null;
+let obj3={}, pGeo=null, pPos=null, pCol=null, pVel=null, pLife=null, pHead=0;
+const PMAX=2600;
+const POWER_COLORS={optic:0xff4a22,mask:0x35d465,portal:0xff9a2e,telepath:0x6fc4ff,
+  claw:0xe8f2f8,bifrost:0xffd76a,snap:0x9a8f7a,rings:0xf2c14e};
+const mapX=x=>(x/W-.5)*6.2, mapY=y=>(.5-y/H)*8.25;
+async function initThree(){
+  try{
+    THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    renderer3=new THREE.WebGLRenderer({alpha:true,antialias:false,powerPreference:'high-performance'});
+    renderer3.setSize(W,H,false); renderer3.setPixelRatio(1);
+    scene3=new THREE.Scene();
+    camera3=new THREE.PerspectiveCamera(55,W/H,.1,100); camera3.position.set(0,0,8);
+    scene3.add(new THREE.AmbientLight(0xffffff,.85));
+    const key=new THREE.PointLight(0xffe0b8,60); key.position.set(3,4,5); scene3.add(key);
+    const rim=new THREE.PointLight(0x88bbff,35); rim.position.set(-4,-2,4); scene3.add(rim);
+    const mat=(c,o={})=>new THREE.MeshBasicMaterial({color:c,transparent:true,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,...o});
+    // particle pool
+    pPos=new Float32Array(PMAX*3); pCol=new Float32Array(PMAX*3);
+    pVel=new Float32Array(PMAX*3); pLife=new Float32Array(PMAX);
+    for(let i=0;i<PMAX;i++){ pPos[i*3+2]=-50; }
+    pGeo=new THREE.BufferGeometry();
+    pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+    pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+    const sprite=document.createElement('canvas'); sprite.width=sprite.height=64;
+    const sg=sprite.getContext('2d'), grad=sg.createRadialGradient(32,32,2,32,32,30);
+    grad.addColorStop(0,'rgba(255,255,255,1)'); grad.addColorStop(.55,'rgba(255,255,255,.75)');
+    grad.addColorStop(1,'rgba(255,255,255,0)'); sg.fillStyle=grad; sg.fillRect(0,0,64,64);
+    const points=new THREE.Points(pGeo,new THREE.PointsMaterial({size:.11,
+      map:new THREE.CanvasTexture(sprite),
+      vertexColors:true,transparent:true,opacity:.95,depthWrite:false,
+      blending:THREE.AdditiveBlending,sizeAttenuation:true}));
+    points.frustumCulled=false; scene3.add(points); obj3.points=points;
+    // gold rings: 3 rotating tori
+    obj3.rings=[0,1,2].map(i=>{
+      const m=new THREE.Mesh(new THREE.TorusGeometry(1.5+i*.42,.045,10,72),
+        mat(0xf2c14e,{opacity:.9}));
+      m.visible=false; scene3.add(m); return m; });
+    // telepath rings
+    obj3.tele=[0,1,2].map(i=>{
+      const m=new THREE.Mesh(new THREE.TorusGeometry(.6,.025,8,64),
+        mat(0x6fc4ff,{opacity:.8}));
+      m.visible=false; scene3.add(m); return m; });
+    // portal: torus + spiral disc shader
+    obj3.portal=new THREE.Group();
+    const ptorus=new THREE.Mesh(new THREE.TorusGeometry(1.7,.09,12,80),mat(0xff9a2e,{opacity:.95}));
+    const pdisc=new THREE.Mesh(new THREE.CircleGeometry(1.66,64),
+      new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+        uniforms:{uT:{value:0}},
+        vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader:`varying vec2 vUv; uniform float uT;
+          void main(){ vec2 c=vUv-.5; float r=length(c)*2.0; float a=atan(c.y,c.x);
+            float spiral=sin(a*3.0+r*14.0-uT*7.0)*.5+.5;
+            vec3 col=mix(vec3(.05,.02,0.),vec3(1.,.55,.12),spiral*(1.-r));
+            gl_FragColor=vec4(col,(1.-r)*.92); }`}));
+    obj3.portal.add(ptorus,pdisc); obj3.portalDisc=pdisc;
+    obj3.portal.visible=false; scene3.add(obj3.portal);
+    // bifrost cylinder, rainbow stripes shader
+    obj3.bifrost=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.55,9,40,1,true),
+      new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+        blending:THREE.AdditiveBlending,uniforms:{uT:{value:0},uA:{value:.5}},
+        vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader:`varying vec2 vUv; uniform float uT; uniform float uA;
+          vec3 hsv(float h){ vec3 p=abs(fract(vec3(h)+vec3(0.,.667,.333))*6.-3.);
+            return mix(vec3(1.),clamp(p-1.,0.,1.),.85); }
+          void main(){ float band=fract(vUv.x*6.0+uT*.25);
+            gl_FragColor=vec4(hsv(band),uA*(.45+.55*sin(vUv.y*3.14159))); }`}));
+    obj3.bifrost.visible=false; scene3.add(obj3.bifrost);
+    // claw blades
+    obj3.claws=[-1,0,1].map(i=>{
+      const m=new THREE.Mesh(new THREE.BoxGeometry(.09,5.6,.05),
+        new THREE.MeshStandardMaterial({color:0xdfe8ee,metalness:.95,roughness:.18,
+          transparent:true,opacity:.95,emissive:0x33424e}));
+      m.rotation.z=.72; m.visible=false; scene3.add(m); return m; });
+    // steel mask shell + green fire ring
+    obj3.maskShell=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),
+      new THREE.MeshStandardMaterial({color:0xb9c0c4,metalness:.9,roughness:.3,
+        transparent:true,opacity:.34,wireframe:true}));
+    obj3.maskShell.visible=false; scene3.add(obj3.maskShell);
+    obj3.fireRing=new THREE.Mesh(new THREE.TorusGeometry(2.5,.07,10,90),mat(0x35d465,{opacity:.9}));
+    obj3.fireRing.visible=false; scene3.add(obj3.fireRing);
+    // optic cones
+    obj3.cones=[0,1].map(()=>{
+      const m=new THREE.Mesh(new THREE.ConeGeometry(.55,4.6,24,1,true),mat(0xff4a22,{opacity:.5}));
+      m.visible=false; scene3.add(m); return m; });
+    threeReady=true;
+    $('quality').textContent='3D layer চালু। ফোন ধীর হলে quality নিজে কমে যাবে।';
+  }catch(e){
+    console.warn('Three.js load failed, 2D fallback',e);
+    threeReady=false;
+    $('quality').textContent='3D layer নামেনি, 2D effect দিয়েই সব power চলবে।';
+  }
+}
+$('btn3d').onclick=()=>{ threeOn=!threeOn;
+  $('btn3d').textContent='3D effect: '+(threeOn?'চালু':'বন্ধ'); };
+const _c3={r:1,g:1,b:1};
+function spawn3D(n,x,y,hex,opts={}){
+  if(!threeReady||!threeOn) return;
+  const cap=qualityLevel===0?PMAX:(qualityLevel===1?1500:800);
+  _c3.r=((hex>>16)&255)/255; _c3.g=((hex>>8)&255)/255; _c3.b=(hex&255)/255;
+  for(let k=0;k<n;k++){
+    const i=pHead; pHead=(pHead+1)%cap;
+    pPos[i*3]=mapX(x)+(Math.random()-.5)*(opts.box||.3);
+    pPos[i*3+1]=mapY(y)+(Math.random()-.5)*(opts.box||.3);
+    pPos[i*3+2]=(Math.random()-.5)*1.6+(opts.z||0);
+    const sp=opts.speed||1.4, ang=Math.random()*Math.PI*2;
+    pVel[i*3]=Math.cos(ang)*sp*Math.random()+(opts.vx||0);
+    pVel[i*3+1]=Math.sin(ang)*sp*Math.random()+(opts.vy||0);
+    pVel[i*3+2]=(Math.random()-.5)*sp;
+    pLife[i]=.6+Math.random()*.9;
+    const jitter=.75+Math.random()*.45;
+    pCol[i*3]=_c3.r*jitter; pCol[i*3+1]=_c3.g*jitter; pCol[i*3+2]=_c3.b*jitter;
+  }
+}
+function updateThree(now,dt,t,power,active){
+  if(!threeReady||!threeOn) return;
+  // particle physics
+  for(let i=0;i<PMAX;i++){
+    if(pLife[i]<=0) continue;
+    pLife[i]-=dt*.55;
+    if(pLife[i]<=0){ pPos[i*3+2]=-50; continue; }
+    pVel[i*3+1]+=dt*(power==='snap'?.55:-.25);
+    pVel[i*3]*=(1-dt*.7); pVel[i*3+2]*=(1-dt*.7);
+    pPos[i*3]+=pVel[i*3]*dt; pPos[i*3+1]+=pVel[i*3+1]*dt; pPos[i*3+2]+=pVel[i*3+2]*dt;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+  pGeo.attributes.color.needsUpdate=true;
+  // parallax camera from face/hand
+  const px=handInfo?handInfo.x:face.cx, py=handInfo?handInfo.y:face.cy;
+  camera3.position.x+=(((px-.5)*1.5)-camera3.position.x)*.06;
+  camera3.position.y+=(((.5-py)*1.1)-camera3.position.y)*.06;
+  camera3.lookAt(0,0,0);
+  const cx=face.cx*W, cy=face.cy*H, tt=now*.001;
+  const emit=qualityLevel===0?1:(qualityLevel===1?.55:.3);
+  const hideAll=()=>{ for(const k of ['rings','tele','claws','cones'])
+      obj3[k].forEach(m=>m.visible=false);
+    obj3.portal.visible=obj3.bifrost.visible=obj3.maskShell.visible=obj3.fireRing.visible=false; };
+  hideAll();
+  // idle aura around silhouette + selected power preview motes
+  if(state==='idle'){
+    const ang=Math.random()*Math.PI*2;
+    spawn3D(Math.round(3*emit),cx+Math.cos(ang)*W*.3,H*.52+Math.sin(ang)*H*.34,
+      POWER_COLORS[power],{speed:.35,vy:.55,box:.15});
+    if(handInfo) spawn3D(Math.round(2*emit),handInfo.x*W,handInfo.y*H,
+      POWER_COLORS[power],{speed:.5,vy:.4,box:.1});
+  }
+  if(active){
+    if(power==='rings'){
+      obj3.rings.forEach((m,i)=>{ m.visible=true;
+        m.position.set(mapX(W/2),mapY(H*.52),-i*.35);
+        const s=.7+t*1.5+i*.22; m.scale.set(s,s*.78,1);
+        m.rotation.set(Math.sin(tt*1.6+i)*.55,tt*(1.1+i*.35),tt*.7);
+        m.material.opacity=.95*(1-t*.55); });
+      spawn3D(Math.round(7*emit),W/2,H*.52,0xf2c14e,{speed:2.1,box:2.6});
+    }else if(power==='portal'){
+      obj3.portal.visible=true;
+      obj3.portal.position.set(mapX(W/2),mapY(H*.52),0);
+      const s=.35+t*1.55; obj3.portal.scale.set(s,s,1);
+      obj3.portal.rotation.z=tt*2.4;
+      obj3.portalDisc.material.uniforms.uT.value=tt;
+      // vortex inflow particles
+      for(let k=0;k<Math.round(8*emit);k++){
+        const a=Math.random()*Math.PI*2, r=W*.34*(0.5+Math.random()*.6);
+        spawn3D(1,W/2+Math.cos(a)*r,H*.52+Math.sin(a)*r,0xff9a2e,
+          {speed:.25,vx:-Math.cos(a)*2.4,vy:Math.sin(a)*2.4,box:.05}); }
+    }else if(power==='bifrost'){
+      obj3.bifrost.visible=true;
+      obj3.bifrost.position.set(mapX(W/2),0,-.4);
+      obj3.bifrost.rotation.y=tt*1.8;
+      obj3.bifrost.material.uniforms.uT.value=tt;
+      obj3.bifrost.material.uniforms.uA.value=.55*(t<.85?1:(1-t)*6);
+      spawn3D(Math.round(8*emit),W/2,H*.85,0xffd76a,{speed:.7,vy:3.4,box:2.2});
+      spawn3D(Math.round(4*emit),W/2,H*.8,0x9ad6ff,{speed:.7,vy:3,box:2.2});
+    }else if(power==='claw'){
+      obj3.claws.forEach((m,i)=>{ m.visible=true;
+        const p=Math.min(1,t*2.4);
+        m.position.set(mapX(W*(.15+p*.7))+(i-1)*.55,mapY(H*(.18+p*.6)),.4);
+        m.rotation.z=.72+Math.sin(tt*22+i)*.03;
+        m.material.opacity=p<.15?p/.15:(t>.8?(1-t)*5:.95); });
+      spawn3D(Math.round(6*emit),W*(.2+t*.6),H*(.25+t*.55),0xe8f2f8,{speed:2.6,box:.4});
+    }else if(power==='mask'){
+      obj3.maskShell.visible=t<.8;
+      obj3.maskShell.position.set(mapX(cx),mapY(cy),.3);
+      const ms=face.w*3.4; obj3.maskShell.scale.set(ms,ms*1.3,ms*.8);
+      obj3.maskShell.rotation.y=Math.sin(tt*1.4)*.35;
+      obj3.fireRing.visible=true;
+      obj3.fireRing.position.set(mapX(W/2),mapY(H*.55),-.2);
+      const fs=.75+t*.9; obj3.fireRing.scale.set(fs,fs*1.18,1);
+      obj3.fireRing.rotation.x=.5+Math.sin(tt*2)*.14; obj3.fireRing.rotation.z=tt*1.2;
+      spawn3D(Math.round(8*emit),W/2,H*.9,0x35d465,{speed:.8,vy:2.6,box:3.2});
+    }else if(power==='optic'){
+      [face.eyeL,face.eyeR].forEach((eye,i)=>{
+        const m=obj3.cones[i]; m.visible=true;
+        const ex=mapX(eye.x*W), ey=mapY(eye.y*H), dir=eye.x<face.cx?-1:1;
+        m.position.set(ex+dir*1.9,ey-1,.4);
+        m.rotation.z=dir>0?2.25:-2.25;
+        const s=.5+t*1.1; m.scale.set(s,s,s);
+        m.material.opacity=.5*(t<.85?1:(1-t)*6); });
+      spawn3D(Math.round(9*emit),cx,cy,0xff4a22,{speed:3.2,box:.3});
+    }else if(power==='telepath'){
+      obj3.tele.forEach((m,i)=>{ m.visible=true;
+        m.position.set(mapX(face.fore.x*W),mapY(face.fore.y*H),.3);
+        const ph=(tt*.55+i/3)%1, s=.5+ph*3.4;
+        m.scale.set(s,s,1); m.rotation.x=.4; m.material.opacity=.85*(1-ph); });
+      spawn3D(Math.round(4*emit),face.fore.x*W,face.fore.y*H,0x6fc4ff,{speed:1.1,vy:.8,box:.25});
+    }else if(power==='snap'){
+      spawn3D(Math.round(11*emit),Math.random()*W,t*H*.92,0x9a8f7a,
+        {speed:.8,vy:1.15,box:1.6});
+      spawn3D(Math.round(3*emit),Math.random()*W,t*H*.92,0xd8cdb4,
+        {speed:.6,vy:1.5,box:1.4});
+    }
+  }
+  renderer3.render(scene3,camera3);
+  ctx.drawImage(renderer3.domElement,0,0,W,H);
+}
+
+// ---------- effects ----------
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function spawn(n,x,y,opts={}){
+  for(let i=0;i<n;i++) particles.push({x,y,
+    vx:(Math.random()-.5)*(opts.spread||4),vy:(Math.random()-.5)*(opts.spread||4)+(opts.vy||0),
+    life:1,decay:.008+Math.random()*.02,size:2+Math.random()*(opts.size||5),
+    color:(opts.colors||['#fff'])[Math.floor(Math.random()*(opts.colors||['#fff']).length)]});
+}
+function drawParticles(){
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){ p.x+=p.vx;p.y+=p.vy;p.vy+=.03;p.life-=p.decay;
+    ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,7); ctx.fill(); }
+  ctx.globalAlpha=1;
+}
+function drawPerson(t,power){
+  // t: 0 visible -> 1 vanished
+  const person=buildPerson();
+  ctx.save();
+  const cx=face.cx*W, cy=face.cy*H;
+  if(power==='optic'){
+    ctx.globalAlpha=1-t;
+    const r=(1-t)*Math.max(W,H)*1.1;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.clip();
+    ctx.drawImage(person,0,0);
+  }else if(power==='mask'){
+    const cut=H*(1-t*1.05);
+    ctx.beginPath(); ctx.rect(0,0,W,cut); ctx.clip();
+    ctx.drawImage(person,0,0);
+  }else if(power==='portal'){
+    const s=1-t*.92;
+    ctx.translate(W/2,H*.52); ctx.rotate(t*.7); ctx.scale(s,s);
+    ctx.globalAlpha=1-t*.6; ctx.drawImage(person,-W/2,-H*.52);
+  }else if(power==='telepath'){
+    ctx.globalAlpha=1-t;
+    ctx.filter=`blur(${t*14}px) saturate(${1-t*.8})`;
+    const slices=24;
+    for(let i=0;i<slices;i++){
+      const y=i*H/slices, off=Math.sin(i*1.7+t*14)*t*26;
+      ctx.drawImage(person,0,y,W,H/slices,off,y,W,H/slices);
+    }
+  }else if(power==='claw'){
+    const strips=7;
+    for(let i=0;i<strips;i++){
+      const y=i*H/strips, dir=i%2?1:-1;
+      ctx.globalAlpha=Math.max(0,1-t*1.4);
+      ctx.drawImage(person,0,y,W,H/strips,dir*t*t*W*.9,y+t*60,W,H/strips);
+    }
+  }else if(power==='bifrost'){
+    ctx.globalAlpha=1-t*.85;
+    ctx.drawImage(person,0,-t*H*.75);
+  }else if(power==='snap'){
+    const rows=48, frontier=t*1.15;
+    for(let i=0;i<rows;i++){
+      const y=i*H/rows, p=i/rows;
+      if(p<frontier-.12) continue;
+      const local=Math.min(1,Math.max(0,(frontier-p)/.12));
+      ctx.globalAlpha=1-local;
+      ctx.drawImage(person,0,y,W,H/rows,(Math.random()-.5)*local*90,y-local*30,W,H/rows);
+    }
+    if(t>0&&t<1) spawn(6,Math.random()*W,t*H*.9,{vy:-1.5,spread:2,size:4,
+      colors:['#8a8172','#5d564a','#b3a88f','#3d382f']});
+  }else if(power==='rings'){
+    ctx.globalAlpha=1-t;
+    ctx.filter=`brightness(${1+t*.7})`;
+    ctx.drawImage(person,0,0);
+    if(t>0&&t<1) spawn(4,cx+(Math.random()-.5)*W*.6,H*(.25+Math.random()*.6),
+      {vy:-1,spread:2,size:4,colors:['#f2c14e','#ffe9a8','#d99a26']});
+  }else{
+    ctx.globalAlpha=1-t; ctx.drawImage(person,0,0);
+  }
+  ctx.restore(); ctx.globalAlpha=1; ctx.filter='none';
+}
+function drawOverlay(t,power,now){
+  const cx=face.cx*W, cy=face.cy*H, fw=face.w*W;
+  ctx.save();
+  if(power==='optic'){
+    const a=Math.min(1,t*3)*(t>.85?(1-t)*6:1);
+    for(const eye of [face.eyeL,face.eyeR]){
+      const ex=eye.x*W, ey=eye.y*H;
+      const grad=ctx.createLinearGradient(ex,ey,ex+(ex<cx?-1:1)*W,ey+H*.25);
+      grad.addColorStop(0,'rgba(255,240,220,'+a+')');
+      grad.addColorStop(.25,'rgba(255,60,30,'+(a*.9)+')');
+      grad.addColorStop(1,'rgba(255,30,10,0)');
+      ctx.fillStyle=grad;
+      ctx.beginPath(); ctx.moveTo(ex,ey-6);
+      ctx.lineTo(ex+(ex<cx?-1:1)*W,ey+H*.25-70*(0.4+t));
+      ctx.lineTo(ex+(ex<cx?-1:1)*W,ey+H*.25+70*(0.4+t));
+      ctx.lineTo(ex,ey+6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='rgba(255,80,40,'+a+')';
+      ctx.beginPath(); ctx.arc(ex,ey,10+16*t,0,7); ctx.fill();
+    }
+    if(t>0&&t<1) spawn(5,cx,cy,{spread:9,size:5,colors:['#ff5a2a','#ffb03a','#fff2d8']});
+  }
+  if(power==='mask'){
+    // steel mask over face while visible enough
+    if(t<.75){
+      const mw=fw*1.06, mh=mw*1.32, mx=cx-mw/2, my=cy-mh/2;
+      const g=ctx.createLinearGradient(mx,my,mx+mw,my+mh);
+      g.addColorStop(0,'#9aa0a4'); g.addColorStop(.45,'#d7dbdd');
+      g.addColorStop(.55,'#6d7377'); g.addColorStop(1,'#a8adb0');
+      ctx.fillStyle=g;
+      ctx.beginPath();
+      ctx.moveTo(mx+mw*.5,my);
+      ctx.bezierCurveTo(mx+mw,my+mh*.08,mx+mw*.94,my+mh*.72,mx+mw*.5,my+mh);
+      ctx.bezierCurveTo(mx+mw*.06,my+mh*.72,mx,my+mh*.08,mx+mw*.5,my);
+      ctx.fill();
+      ctx.strokeStyle='#3c4144'; ctx.lineWidth=3; ctx.stroke();
+      ctx.fillStyle='#14181a';
+      for(const s of [-1,1]){
+        ctx.beginPath();
+        ctx.ellipse(cx+s*mw*.21,my+mh*.4,mw*.13,mh*.045,s*.25,0,7); ctx.fill();
+        ctx.fillStyle='#7dff9a';
+        ctx.beginPath(); ctx.arc(cx+s*mw*.21,my+mh*.4,4.5,0,7); ctx.fill();
+        ctx.fillStyle='#14181a';
+      }
+      ctx.strokeStyle='rgba(40,44,46,.55)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(cx,my+mh*.12); ctx.lineTo(cx,my+mh*.88); ctx.stroke();
+    }
+    // ring of green fire
+    const R=Math.max(W,H)*.42*(0.55+t*.6), ry=H*.55;
+    for(let i=0;i<70;i++){
+      const ang=(i/70)*Math.PI*2+now*.0016;
+      const flick=1+Math.sin(now*.02+i*2.4)*.14;
+      const x=W/2+Math.cos(ang)*R*.78, y=ry+Math.sin(ang)*R*flick;
+      const s=7+Math.random()*15;
+      ctx.fillStyle=['rgba(46,204,90,.85)','rgba(140,255,170,.9)','rgba(20,140,60,.8)'][i%3];
+      ctx.beginPath(); ctx.ellipse(x,y,s*.55,s,ang,0,7); ctx.fill();
+    }
+  }
+  if(power==='portal'){
+    const R=40+t*Math.max(W,H)*.62, px=W/2, py=H*.52;
+    ctx.strokeStyle='rgba(255,150,40,.95)'; ctx.lineWidth=7;
+    ctx.beginPath(); ctx.arc(px,py,R,0,7); ctx.stroke();
+    ctx.strokeStyle='rgba(255,210,120,.8)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(px,py,R*.94,now*.002,now*.002+4.6); ctx.stroke();
+    for(let i=0;i<46;i++){
+      const ang=Math.random()*Math.PI*2;
+      ctx.fillStyle=Math.random()<.5?'#ffb03a':'#ffe2a8';
+      ctx.beginPath();
+      ctx.arc(px+Math.cos(ang)*R,py+Math.sin(ang)*R,2+Math.random()*4,0,7); ctx.fill();
+    }
+    if(t>.55){ ctx.fillStyle=`rgba(24,14,6,${(t-.55)*1.4})`;
+      ctx.beginPath(); ctx.arc(px,py,R*.92,0,7); ctx.fill(); }
+  }
+  if(power==='telepath'){
+    const fx=face.fore.x*W, fy=face.fore.y*H;
+    for(let i=0;i<4;i++){
+      const r=((now*.14+i*90)%360)+20;
+      ctx.strokeStyle=`rgba(120,200,255,${Math.max(0,.75-r/480)})`;
+      ctx.lineWidth=3.5;
+      ctx.beginPath(); ctx.arc(fx,fy,r,0,7); ctx.stroke();
+    }
+    ctx.fillStyle='rgba(190,230,255,.95)';
+    ctx.beginPath(); ctx.arc(fx,fy,7+Math.sin(now*.01)*2,0,7); ctx.fill();
+  }
+  if(power==='claw'){
+    const p=Math.min(1,t*2.2);
+    ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const off=(i-1)*64;
+      const x1=W*.12+off, y1=H*.14, x2=W*.88+off, y2=H*.82;
+      const ex=x1+(x2-x1)*p, ey=y1+(y2-y1)*p;
+      ctx.strokeStyle='rgba(230,238,244,.28)'; ctx.lineWidth=26;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
+      ctx.strokeStyle='rgba(250,252,255,.97)'; ctx.lineWidth=7;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
+    }
+  }
+  if(power==='bifrost'){
+    const bw=W*(.3+t*.45), x0=W/2-bw/2;
+    const cols=['255,70,70','255,160,60','255,230,90','90,220,120','80,170,255','170,110,255'];
+    cols.forEach((c,i)=>{
+      ctx.fillStyle=`rgba(${c},${.34*(t<.85?1:(1-t)*6)})`;
+      ctx.fillRect(x0+bw*i/cols.length,0,bw/cols.length,H);
+    });
+    ctx.fillStyle=`rgba(255,255,255,${.5*(t<.85?1:(1-t)*6)})`;
+    ctx.fillRect(W/2-bw*.13,0,bw*.26,H);
+    if(t>0&&t<1) spawn(5,W/2+(Math.random()-.5)*bw,H*.8,{vy:-6,spread:2,size:5,
+      colors:['#ffd76a','#9ad6ff','#c9a2ff','#ffffff']});
+    ctx.beginPath(); ctx.ellipse(W/2,H*.93,bw*.62,34,0,0,7);
+    ctx.strokeStyle='rgba(255,215,120,.9)'; ctx.lineWidth=6; ctx.stroke();
+  }
+  if(power==='rings'){
+    for(let i=0;i<3;i++){
+      const ph=(t*1.4+i/3)%1, R=50+ph*Math.max(W,H)*.5;
+      ctx.strokeStyle=`rgba(242,193,78,${(1-ph)*.95})`; ctx.lineWidth=8-ph*4;
+      ctx.beginPath(); ctx.ellipse(W/2,H*.52,R,R*.62,0,0,7); ctx.stroke();
+    }
+    if(handInfo){
+      ctx.strokeStyle='rgba(255,220,130,.95)'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.arc(handInfo.x*W,handInfo.y*H,44+Math.sin(now*.012)*7,0,7); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function startVanish(i){
+  if(state!=='idle') return;
+  if(!bgReady){ drawVideoMirrored(bgCanvas.getContext('2d')); bgReady=true;
+    setStatus('Background ধরা ছিল না, এখনকার ফ্রেমই background ধরলাম। পরেরবার ফ্রেম থেকে সরে গিয়ে আগে background ধরলে vanish আরও পরিষ্কার হবে।'); }
+  activePower=i; state='vanishing'; stateT0=performance.now();
+  shakeAmp=POWERS[i].id==='claw'||POWERS[i].id==='optic'?9:5;
+  flashA=.34; flashColor=POWERS[i].id==='mask'?'120,255,160':(POWERS[i].id==='rings'?'255,220,130':'255,255,255');
+  spawn3D(90,face.cx*W,face.cy*H,POWER_COLORS[POWERS[i].id],{speed:3,box:1.2});
+  $('btnReturn').disabled=true; $('btnGo').disabled=true;
+}
+function startReturn(){
+  if(state!=='vanished') return;
+  state='returning'; stateT0=performance.now(); $('btnReturn').disabled=true;
+  flashA=.22; flashColor='255,240,210';
+  spawn3D(70,W/2,H*.52,POWER_COLORS[POWERS[activePower].id],{speed:2.4,box:2});
+}
+$('btnGo').onclick=()=>startVanish(selected);
+$('btnReturn').onclick=startReturn;
+
+// ---------- main loop ----------
+function loop(now){
+  if(!camOn) return;
+  if(document.hidden){ requestAnimationFrame(loop); return; }
+  const dt=lastFrameT?Math.min(.05,(now-lastFrameT)/1000):.016; lastFrameT=now;
+  if(dt>0){ fpsEMA=fpsEMA*.94+(1/Math.max(dt,.001))*.06;
+    const q=fpsEMA<17?2:(fpsEMA<27?1:0);
+    if(q!==qualityLevel){ qualityLevel=q;
+      $('quality').textContent='3D quality: '+(q===0?'high':q===1?'medium (ফোনের গতি অনুযায়ী)':'low (ফোনের গতি অনুযায়ী)');
+      if(renderer3) renderer3.setPixelRatio(q===0?1:.66); } }
+  track(now); checkGesture(now);
+  // background
+  if(bgReady) ctx.drawImage(bgCanvas,0,0);
+  else drawVideoMirrored(ctx);
+  const power=POWERS[activePower].id;
+  if(state==='idle'){
+    if(bgReady) ctx.drawImage(buildPerson(),0,0);
+    // if no bg yet, live video already drawn as background
+  }else if(state==='vanishing'){
+    const raw=Math.min(1,(now-stateT0)/POWERS[activePower].dur);
+    const t=ease(raw);
+    drawPerson(t,power); drawOverlay(t,power,now);
+    if(raw>=1){ state='vanished'; $('btnReturn').disabled=false;
+      setStatus(`<b>${POWERS[activePower].en}</b> শেষ, তুমি অদৃশ্য। ফিরতে "ফিরে আসো" চাপো বা thumbs up দেখাও।`); }
+  }else if(state==='vanished'){
+    // only background + leftover particles
+  }else if(state==='returning'){
+    const raw=Math.min(1,(now-stateT0)/1100), t=1-ease(raw);
+    drawPerson(t,power); drawOverlay(t*.7,power,now);
+    if(raw>=1){ state='idle'; $('btnGo').disabled=false;
+      setStatus('ফিরে এসেছ। আবার power চালাতে পারো।'); }
+  }
+  drawParticles();
+  const idlePower=POWERS[selected].id;
+  if(state==='idle') updateThree(now,dt,0,idlePower,false);
+  else if(state==='vanishing'||state==='returning'){
+    const raw3=Math.min(1,(now-stateT0)/(state==='vanishing'?POWERS[activePower].dur:1100));
+    updateThree(now,dt,state==='vanishing'?ease(raw3):1-ease(raw3),power,true);
+  }else updateThree(now,dt,1,power,false);
+  drawIntro(now);
+  if(handInfo && state==='idle'){
+    ctx.save(); ctx.strokeStyle='rgba(179,64,30,.9)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(handInfo.x*W,handInfo.y*H,26,0,7); ctx.stroke(); ctx.restore();
+  }
+  compositeFrame(now);
+  requestAnimationFrame(loop);
+}
+
+// ---------- recording ----------
+let recorder=null, recChunks=[], recT0=0, recTimer=null;
+$('btnRec').onclick=()=>{
+  if(recorder && recorder.state==='recording'){ recorder.stop(); return; }
+  const stream=view.captureStream(30); // final composite canvas, 3D layer included
+  const types=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mime=types.find(t=>window.MediaRecorder && MediaRecorder.isTypeSupported(t))||'';
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6_000_000}:undefined);
+  recChunks=[];
+  recorder.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
+  recorder.onstop=async ()=>{
+    clearInterval(recTimer); $('recDot').style.display='none';
+    $('btnRec').textContent='Record শুরু';
+    const type=recorder.mimeType||'video/webm';
+    const ext=type.includes('mp4')?'mp4':'webm';
+    const blob=new Blob(recChunks,{type});
+    const file=new File([blob],'main-character.'+ext,{type});
+    const url=URL.createObjectURL(blob);
+    const a=$('dlLink'); a.href=url; a.download=file.name;
+    a.textContent='Record করা video নামাও ('+ext.toUpperCase()+')';
+    $('dl').style.display='block';
+    const shareBtn=$('btnShare');
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      shareBtn.style.display='block';
+      shareBtn.onclick=async ()=>{ try{ await navigator.share({files:[file],title:'Main Character Mode'}); }catch(e){} };
+    } else shareBtn.style.display='none';
+    setStatus('Record শেষ। নিচের বোতামে video নামাতে পারবে, Meet-এ share-ও করা যাবে।');
+  };
+  recorder.start(250);
+  recT0=Date.now(); $('recDot').style.display='flex';
+  $('btnRec').textContent='Record থামাও';
+  recTimer=setInterval(()=>{
+    const s=Math.floor((Date.now()-recT0)/1000);
+    $('recTime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  },250);
+  setStatus('Record চলছে। Power চালাও, শেষ হলে "Record থামাও" চাপো।');
+};
+</script>
+</body>
+</html>
